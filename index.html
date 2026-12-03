@@ -4020,6 +4020,10 @@ function drawTavern(c){
   c.fillStyle="#3aa8d0"; c.beginPath(); c.moveTo(28,cy-12); c.lineTo(35,cy); c.lineTo(28,cy+12); c.lineTo(21,cy); c.fill(); c.fillStyle="#bff0ff"; c.beginPath(); c.moveTo(28,cy-12); c.lineTo(31,cy); c.lineTo(28,cy+9); c.fill(); c.fillStyle="#ffffff"; c.fillRect(26,cy-6,2,3);
   for(let i=0;i<3;i++){ const a=t*1.5+i*2.1; c.fillStyle="#bff0ff"; c.fillRect(Math.round(28+Math.cos(a)*15),Math.round(cy+Math.sin(a)*8),1,1); }
   [[80,18],[214,18],[290,18]].forEach(([lx,ly],i)=>{ const f=.7+.3*Math.sin(t*6+i*2); c.fillStyle="#24160c"; c.fillRect(lx,10,1,ly-10); c.globalAlpha=.18*f; c.fillStyle="#ffc86a"; c.beginPath(); c.arc(lx,ly+4,16,0,Math.PI*2); c.fill(); c.globalAlpha=1; c.fillStyle="#3a2414"; c.fillRect(lx-3,ly,7,9); c.fillStyle="#ffd88a"; c.fillRect(lx-2,ly+2,5,5); });
+  // tavern name board over the fireplace: "The Wandering Wyvern"
+  c.fillStyle="#24160c"; c.fillRect(118,10,1,4); c.fillRect(177,10,1,4);
+  c.fillStyle="#2a190e"; c.fillRect(105,13,86,22); c.fillStyle="#6a4426"; c.fillRect(106,14,84,20); c.fillStyle="#7a5232"; c.fillRect(106,14,84,1); c.fillStyle="#c9a24a"; [[107,15],[188,15],[107,32],[188,32]].forEach(([a,b])=>c.fillRect(a,b,1,1));
+  txt(c, "THE WANDERING", 148, 23, "#e8c15a", 6); txt(c, "WYVERN", 148, 32, "#e8c15a", 6);
   const cls=Object.keys(CLASSES);
   TAV_TABLES.forEach(([tx,ty],ti)=>{
     for(let k=0;k<3;k++){ const i=ti*3+k, cl=cls[i]; if(!cl) continue;
