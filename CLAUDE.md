@@ -13,6 +13,7 @@ The original was hosted as a Claude artifact that also had a small database for 
 
 ## How the code is organized (search for these names)
 - **Site (homeschool hub):** students (`S.heroes`), subjects, quests and EXP. Studying levels up a student, and their level carries into the game as a stat bonus (`lvXp`).
+- **Quest resources:** each quest has a Free Resources button. Sites are in `RES_SITES`, chosen per subject by `RES_BY_SUBJ`; `resTopic` picks the search words, `openResources` shows the panel. Parents add their own links (`q.links`) or a search topic (`q.topic`) in the quest form or the Quest Forge.
 - **UI wiring:** clicks go through `data-act="name"` → the `ACT` table; inputs go through `data-chg` → `CHG`. Panels open with `setPanel(html, cls, keep)`.
 - **Sprites:** drawn in code with the `Pix` pixel painter and `ramp()` color ramps. Hero poses come from `heroPose`/`CPOSE`. Monster painters are the `draw*` functions in `FOE_DRAW`, with frame lists in `FOE_FRAMES`.
 - **Battle:** `newRun` → `arcUpdate` / `arcDraw` each frame. Heroes use the AI in `heroAI`, the formation and roles in `TAC_ROLE`, and the if/then tactics in `TACTICS`. Monsters are listed in `FOES`, and the zones in `ZONES` (7 zones; the last repeats forever).

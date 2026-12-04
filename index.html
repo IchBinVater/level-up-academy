@@ -175,6 +175,14 @@ nav.cmd button:focus-visible{outline:3px solid var(--cyan)}
 .q-reward .g{color:var(--gold)}
 .diff{font-family:var(--display);font-size:13px;padding:3px 5px;border-radius:3px;margin-left:6px;vertical-align:middle;letter-spacing:1px}
 .d-easy{background:#1f6b46;color:#c9ffe0}.d-normal{background:#244f9c;color:#d8e6ff}.d-hard{background:#8a4b12;color:#ffe2c2}.d-boss{background:#8d1340;color:#ffd3e4}
+.q-res{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.res-chip{font-family:var(--display);font-size:13px;letter-spacing:1px;color:var(--cyan);text-decoration:none;padding:5px 8px;border:1px solid #5a432b;border-radius:4px;background:rgba(0,0,0,.2);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.res-chip:hover,.res-chip:focus-visible{border-color:var(--cyan)}
+.res-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.res{display:flex;flex-direction:column;gap:3px;padding:10px 12px;border-radius:6px;border:2px solid #4a3624;background:rgba(0,0,0,.22);color:var(--text);text-decoration:none}
+.res:hover,.res:focus-visible{border-color:var(--gold)}
+.res b{font-family:var(--display);font-weight:400;font-size:17px;color:var(--gold)}
+.res small{color:var(--muted);font-size:15px;overflow-wrap:anywhere}
 .empty{padding:18px;text-align:center;color:var(--muted);border:2px dashed #5a432b;border-radius:6px}
 @media (max-width:600px){
   .quest{grid-template-columns:64px 1fr;}
@@ -1596,6 +1604,66 @@ const SUBJECT_PRESETS = [
   ["Art","#d07a2e",false],["Music","#c85a7a",false],["Physical Ed","#5aa8b8",false],["Foreign Language","#a8a83a",false],["Coding","#3a9a8a",false],["Life Skills","#a07ac0",false]
 ];
 
+/* ================= free learning resources for quests ================= */
+/* s = search link (the quest's topic is added to the end), u = a fixed page */
+const RES_SITES = {
+  khan:      {n:"Khan Academy",             d:"Free videos, articles and practice",          s:"https://www.khanacademy.org/search?page_search_query="},
+  wiki:      {n:"Simple English Wikipedia", d:"Encyclopedia articles in plain, easy English", s:"https://simple.wikipedia.org/w/index.php?search="},
+  kiddle:    {n:"Kiddle",                   d:"Kid-safe web search",                          s:"https://www.kiddle.co/s.php?q="},
+  openlib:   {n:"Open Library",             d:"Borrow e-books for free",                      s:"https://openlibrary.org/search?q="},
+  gutenberg: {n:"Project Gutenberg",        d:"Free classic e-books",                         s:"https://www.gutenberg.org/ebooks/search/?query="},
+  storyline: {n:"Storyline Online",         d:"Picture books read aloud",                     u:"https://www.storylineonline.net/"},
+  librivox:  {n:"LibriVox",                 d:"Free audiobooks of classic books",             u:"https://librivox.org/"},
+  owl:       {n:"Purdue OWL",               d:"Writing and grammar guides",                   u:"https://owl.purdue.edu/owl/purdue_owl.html"},
+  wiktionary:{n:"Wiktionary",               d:"Dictionary: meanings, spelling and sounds",    s:"https://en.wiktionary.org/w/index.php?search="},
+  phet:      {n:"PhET Simulations",         d:"Interactive science and math simulations",     u:"https://phet.colorado.edu/en/simulations/browse"},
+  spaceplace:{n:"NASA Space Place",         d:"Space and Earth science for kids",             u:"https://spaceplace.nasa.gov/"},
+  loc:       {n:"Library of Congress",      d:"Historic photos, maps and documents",          s:"https://www.loc.gov/search/?q="},
+  sll:       {n:"Smithsonian Learning Lab", d:"Museum collections and lessons",               u:"https://learninglab.si.edu/"},
+  met:       {n:"The Met Collection",       d:"Artworks from the Metropolitan Museum of Art", s:"https://www.metmuseum.org/art/collection/search?q="},
+  musiclab:  {n:"Chrome Music Lab",         d:"Hands-on music experiments",                   u:"https://musiclab.chromeexperiments.com/"},
+  scratch:   {n:"Scratch",                  d:"Example coding projects to remix",             s:"https://scratch.mit.edu/search/projects?q="},
+  codeorg:   {n:"Code.org",                 d:"Free coding courses",                          u:"https://code.org/"},
+  duolingo:  {n:"Duolingo",                 d:"Language practice",                            u:"https://www.duolingo.com/"},
+  youtube:   {n:"YouTube",                  d:"Video search (not filtered for kids)",         s:"https://www.youtube.com/results?search_query="}
+};
+/* matched against the subject's name, first match wins */
+const RES_BY_SUBJ = [
+  [/physical ed|\bpe\b|\bgym\b|sport|fitness|health/, ["wiki"]],
+  [/language arts|\bela\b|read|liter|english|phonic|book|novel|poet/, ["openlib","gutenberg","storyline","librivox","wiki"]],
+  [/writ|grammar|spell|compos|essay/, ["khan","owl","wiktionary"]],
+  [/math|arith|algebra|geometr|calcul|number/, ["khan","phet","wiki"]],
+  [/scien|bio|chem|physic|nature|astro|earth|botan/, ["khan","phet","spaceplace","wiki"]],
+  [/hist|social|geogra|civic|govern|culture/, ["khan","loc","sll","wiki"]],
+  [/\bart\b|draw|paint/, ["met","khan","wiki"]],
+  [/music|piano|sing|band/, ["musiclab","khan","wiki"]],
+  [/cod|comput|program|tech/, ["scratch","codeorg","khan"]],
+  [/language|spanish|french|german|latin|italian|japanese|chinese|mandarin|korean|arabic|\basl\b/, ["duolingo","wiktionary","wiki"]]
+];
+const RES_DROP = /\b(read|reading|review|practice|worksheet|quiz|test|exam|unit|lessons?|chapters?|pages?|day|week|part|section|intro to|introduction to|observation journal)\b/gi;
+function resTopic(q){   // what to search for: the parent's topic, or a cleaned-up quest title
+  if(q.topic) return q.topic.trim();
+  let t=q.title.replace(/^\s*(lesson|chapter|day|week|unit|part|section)\s*[\d.]+\s*[:.\-–]\s*/i,"");
+  t=t.replace(RES_DROP," ").replace(/[\d–\-:,&]+/g," ").replace(/\s+/g," ").trim();
+  if(t.replace(/\b(and|the|a|an|of|on|to|with|in|for)\b/gi,"").trim().length<3){ const u=unitById(q.unitId), s=subjById(q.subjectId); t=u?u.name:s?s.name:q.title; }
+  return t;
+}
+function resSuggest(q){
+  const s=subjById(q.subjectId), hit=RES_BY_SUBJ.find(([re])=>re.test((s?s.name:"").toLowerCase()));
+  const keys=[...(hit?hit[1]:["khan","wiki"]), "kiddle"]; if(S.settings.yt) keys.push("youtube");
+  const topic=resTopic(q);
+  return keys.map(k=>{ const st=RES_SITES[k]; return {n:st.n, d:st.d, u:st.s?st.s+encodeURIComponent(topic):st.u, search:!!st.s}; });
+}
+/* the parent's own links: one per line, "Label | https://..." or just the address */
+function parseLinks(txt){
+  return String(txt||"").split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{ const m=l.match(/https?:\/\/[^\s|]+/i); if(!m) return null;
+    return {u:m[0], t:l.replace(m[0],"").replace(/^[\s|:\-–]+|[\s|:\-–]+$/g,"").trim().slice(0,60)}; }).filter(Boolean).slice(0,12);
+}
+const linksText = ls => (ls||[]).map(l=>l.t?`${l.t} | ${l.u}`:l.u).join("\n");
+const safeUrl = u => /^https?:\/\//i.test(u) ? u : "#";
+function linkLabel(l){ if(l.t) return l.t; try{ return new URL(l.u).hostname.replace(/^www\./,""); }catch(e){ return l.u; } }
+const extLink = (u, cls, inner) => `<a class="${cls}" href="${esc(safeUrl(u))}" target="_blank" rel="noopener noreferrer">${inner}</a>`;
+
 /* ================= state ================= */
 let S = null;          // core save (guild, heroes, subjects, units, rewards, log, settings)
 let Q = {};            // quests by id
@@ -1603,16 +1671,16 @@ let loadState = "loading"; // loading | ready | error
 const UI = {musicOff:false, view:"party", hero:null, statusHero:null, week:weekStart(today()), ptab:"week", gm:false, curSubject:"all", logHero:"all", cr:null, newGame:null};
 
 function blankCore(guild){
-  return {v:1, guild:guild||"My Guild", created:today(), heroes:[], subjects:[], units:[], rewards:[], log:[], settings:{pin:"", sound:true, coin:0, music:true, musicVol:.6}};
+  return {v:1, guild:guild||"My Guild", created:today(), heroes:[], subjects:[], units:[], rewards:[], log:[], settings:{pin:"", sound:true, coin:0, music:true, musicVol:.6, yt:false}};
 }
 function normalize(c){
   c = Object.assign(blankCore(), c);
-  c.settings = Object.assign({pin:"",sound:true,coin:0,music:true,musicVol:.6}, c.settings||{});
+  c.settings = Object.assign({pin:"",sound:true,coin:0,music:true,musicVol:.6,yt:false}, c.settings||{});
   ["heroes","subjects","units","rewards","log"].forEach(k=>{ if(!Array.isArray(c[k])) c[k]=[]; });
   c.heroes.forEach(h=>{ h.skills=h.skills||{}; h.subj=h.subj||{}; h.days=h.days||{}; h.badges=h.badges||{}; h.questsDone=h.questsDone||0; h.gold=h.gold||0; h.xp=h.xp||0; });
   return c;
 }
-function normQuest(q){ q.heroes=q.heroes||[]; q.done=q.done||{}; q.date=q.date||""; q.unitId=q.unitId||""; q.notes=q.notes||""; q.diff=q.diff||"normal"; q.xp=Number(q.xp)||DIFFS[q.diff]?.xp||25; return q; }
+function normQuest(q){ q.heroes=q.heroes||[]; q.done=q.done||{}; q.date=q.date||""; q.unitId=q.unitId||""; q.notes=q.notes||""; q.links=Array.isArray(q.links)?q.links:[]; q.topic=q.topic||""; q.diff=q.diff||"normal"; q.xp=Number(q.xp)||DIFFS[q.diff]?.xp||25; return q; }
 const subjById = id => S.subjects.find(s=>s.id===id);
 const unitById = id => S.units.find(u=>u.id===id);
 const heroById = id => S.heroes.find(h=>h.id===id);
@@ -1991,7 +2059,8 @@ function questRow(q,h){
     ${monSpr(q.diff)}
     <div><div class="q-title">${esc(q.title)}${diffTag(q.diff)}</div>
       <div class="q-meta">${esc(s?.name||"No subject")}${u?" · "+esc(u.name):""}${q.date?" · "+esc(fmtDay(q.date)):""}</div>
-      ${q.notes?`<div class="q-notes">${esc(q.notes)}</div>`:""}</div>
+      ${q.notes?`<div class="q-notes">${esc(q.notes)}</div>`:""}
+      <div class="q-res">${q.links.map(l=>extLink(l.u,"res-chip",esc(linkLabel(l)))).join("")}<button class="iconbtn" data-act="resources" data-id="${q.id}">FREE RESOURCES ▸</button></div></div>
     <div class="q-reward"><span class="x">${est.xp} EXP</span><br><span class="g">${est.gold} G</span></div>
     <button class="btn primary" data-act="clear" data-id="${q.id}" data-h="${h.id}">⚔ CLEAR</button>
   </article>`;
@@ -2073,6 +2142,10 @@ function plannerForge(){
       <label class="f">START DATE<input type="date" id="fg-start" value="${today()}"></label>
       <div class="f"><span class="sub">ON THESE DAYS</span><div class="row">${DOW.map((d,i)=>`<label class="chk"><input type="checkbox" class="fg-dow" value="${i}" ${i<5?"checked":""}>${d}</label>`).join("")}</div></div>
     </div>
+    <div class="grid2">
+      <label class="f">BOOK OR TOPIC (FOR FREE RESOURCES)<input type="text" id="fg-topic" maxlength="60" placeholder="Leave blank to use each lesson's title"></label>
+      <label class="f">RESOURCE LINKS FOR EVERY LESSON<textarea id="fg-links" style="min-height:48px" placeholder="Course page | https://..."></textarea></label>
+    </div>
     <label class="chk"><input type="checkbox" id="fg-nodate">Don't schedule (put them in Anytime)</label>
     <div class="f"><span class="sub">ASSIGN TO</span>${heroChecks("fg-hero",[])}</div>
     <div class="row"><button class="btn primary" type="submit">FORGE QUESTS</button></div>
@@ -2146,6 +2219,9 @@ RENDER.config = () => {
     <div><div class="sub" style="margin-bottom:6px">ARCADE · ${GAME_NAME.toUpperCase()}</div>
       <p class="muted" style="margin:0 0 8px">Set how much gold one credit costs. The active hero pays when someone clicks Insert Coin, so game time is earned with schoolwork. Set 0 for free play.</p>
       <form id="cfg-coin" class="row"><label class="f" style="max-width:200px">GOLD PER CREDIT<input type="number" id="cfg-coin-in" min="0" max="9999" value="${S.settings.coin||0}"></label><button class="btn sm" type="submit">SAVE PRICE</button></form></div>
+    <div><div class="sub" style="margin-bottom:6px">QUEST RESOURCES</div>
+      <p class="muted" style="margin:0 0 8px">Every quest has a Free Resources button with links to free learning sites, searched for that quest's topic. Add your own links, or change the search topic, when you edit a quest.</p>
+      <label class="chk"><input type="checkbox" data-chg="yt" ${S.settings.yt?"checked":""}>Include YouTube searches (not filtered for kids)</label></div>
     <div><div class="sub" style="margin-bottom:6px">SAVE FILE</div><p class="muted" style="margin:0">${esc(where)}</p></div>
     <div class="row"><button class="btn sm" data-act="backup">BACKUP / RESTORE</button><button class="btn sm danger" data-act="resetAll">ERASE EVERYTHING</button></div>
   </section>`;
@@ -2219,6 +2295,8 @@ function openQuest(id, date){
         <span class="muted" style="font-size:18px">Creates one quest for each checked day, starting from the date above (or today).</span></div></details>`:""}
       <div class="f"><span class="sub">ASSIGN TO</span>${heroChecks("qf-hero",q.heroes)}</div>
       <label class="f">NOTES / MATERIALS<textarea id="qf-notes" style="min-height:80px" placeholder="Pages 40–42, need ruler">${esc(q.notes)}</textarea></label>
+      <label class="f">RESOURCE LINKS · ONE PER LINE<textarea id="qf-links" style="min-height:70px" placeholder="Fractions video | https://www.khanacademy.org/...">${esc(linksText(q.links))}</textarea></label>
+      <label class="f">SEARCH TOPIC FOR FREE RESOURCES<input type="text" id="qf-topic" maxlength="60" value="${esc(q.topic||"")}" placeholder="Leave blank to use the quest title"></label>
       <div class="acts">
         ${id?`<button type="button" class="btn danger" data-act="delQuest" data-id="${id}" style="margin-right:auto">DELETE</button>`:""}
         <button type="button" class="btn ghost" data-act="closeModal">CANCEL</button><button class="btn primary" type="submit">${id?"SAVE":"CREATE"}</button>
@@ -2228,7 +2306,8 @@ function openQuest(id, date){
     e.preventDefault();
     const title=$("#qf-title").value.trim(); if(!title){ toast("Give the quest a title."); return; }
     const data={title, subjectId:$("#qf-subject").value, unitId:$("#qf-unit").value==="__new"?"":$("#qf-unit").value, diff:$("#qf-diff").value,
-      xp:clamp(parseInt($("#qf-xp").value)||25,1,1000), date:$("#qf-date").value, heroes:[...document.querySelectorAll(".qf-hero:checked")].map(i=>i.value), notes:$("#qf-notes").value.trim()};
+      xp:clamp(parseInt($("#qf-xp").value)||25,1,1000), date:$("#qf-date").value, heroes:[...document.querySelectorAll(".qf-hero:checked")].map(i=>i.value), notes:$("#qf-notes").value.trim(),
+      links:parseLinks($("#qf-links").value), topic:$("#qf-topic").value.trim()};
     if(id){ Object.assign(Q[id], data); saveQuest(Q[id]); }
     else {
       const dows=[...document.querySelectorAll(".qf-dow:checked")].map(i=>+i.value);
@@ -2371,10 +2450,11 @@ function sampleGame(){
   const slots=[0,1,2,3,4,0,1,2,3,4,1,3,0,2,4,1,3];
   plan.forEach(([t,s,u,d],i)=>mk(t,s,u,d,D(slots[i])));
   mk("Multiplication facts review",math,null,"easy",D(0),[leo.id],"Flashcards 6s and 7s");
-  mk("Library trip: pick next novel",read,novel,"easy","");
+  mk("Library trip: pick next novel",read,novel,"easy","").links=[{u:"https://openlibrary.org/", t:"Open Library"}];
   // a little history from last week
   const old=[["Intro to fractions",math,frac,"normal",0],["Read the first pages aloud",read,novel,"easy",0],["Seeds we eat",sci,plants,"normal",1],["Pyramids map work",his,egypt,"normal",2],["Sentence types",wri,para,"easy",3],["Fractions with pizza",math,frac,"normal",4]];
   old.forEach(([t,s,u,d,i])=>{ const q=mk(t,s,u,d,addDays(pastWs,i)); complete(q,ada,q.date,true); complete(q,leo,q.date,true); });
+  Object.values(Q).forEach(q=>{ if(q.unitId===novel.id && !/library/i.test(q.title)) q.topic="Charlotte's Web"; if(q.title==="The Nile and farming") q.links=[{u:"https://simple.wikipedia.org/wiki/Nile", t:"The Nile (Simple Wikipedia)"}]; });
   const t=today();
   Object.values(Q).filter(q=>q.date && q.date<t && !Object.keys(q.done).length).sort((a,b)=>a.date.localeCompare(b.date)).forEach((q,i)=>{ if(i%5!==4 && assigned(q,ada)) complete(q,ada,q.date,true); if(i%3!==2 && assigned(q,leo)) complete(q,leo,q.date,true); });
   S.rewards=[{id:uid(),name:"30 minutes of extra screen time",cost:60},{id:uid(),name:"Choose what's for dinner",cost:100},{id:uid(),name:"Stay up 30 minutes late",cost:120},{id:uid(),name:"A new book of your choice",cost:250},{id:uid(),name:"Trip for ice cream",cost:300}];
@@ -2428,6 +2508,7 @@ const ACT = {
   lockGM:()=>{ UI.gm=false; render(); },
   clearPin:()=>{ S.settings.pin=""; UI.gm=false; saveCore(); render(); toast("PIN removed."); },
   backup:()=>openBackup(),
+  resources:(el)=>{ sfx.blip(); openResources(el.dataset.id); },
   resetAll:()=>openReset(),
   crCls:(el)=>{ UI.cr.cls=el.dataset.k; sfx.blip(); drawCreator(); },
   crColor:(el)=>{ UI.cr.color=el.dataset.c; drawCreator(); },
@@ -2441,6 +2522,7 @@ const CHG = {
   curSubject:el=>{ UI.curSubject=el.value; render(); },
   logHero:el=>{ UI.logHero=el.value; render(); },
   sound:el=>{ S.settings.sound=el.checked; saveCore(); },
+  yt:el=>{ S.settings.yt=el.checked; saveCore(); },
   music:el=>{ S.settings.music=el.checked; saveCore(); musStart(); musApplyVol(); if(el.checked) musPlay(MUS.want); render(); },
   musicVol:el=>{ S.settings.musicVol=+el.value; if(+el.value>0) S.settings.music=true; saveCore(); musStart(); musApplyVol(); if(+el.value>0) musPlay(MUS.want); },
   subjColor:el=>{ subjById(el.dataset.id).color=el.value; saveCore(); },
@@ -2478,7 +2560,7 @@ function forge(){
   const subjectId=$("#fg-subject").value, unitId=$("#fg-unit").value==="__new"?"":$("#fg-unit").value, diff=$("#fg-diff").value;
   const per=clamp(parseInt($("#fg-per").value)||1,1,10), nodate=$("#fg-nodate").checked;
   const dows=[...document.querySelectorAll(".fg-dow:checked")].map(i=>+i.value);
-  const heroes=[...document.querySelectorAll(".fg-hero:checked")].map(i=>i.value);
+  const heroes=[...document.querySelectorAll(".fg-hero:checked")].map(i=>i.value), topic=$("#fg-topic").value.trim(), links=parseLinks($("#fg-links").value);
   if(!nodate && !dows.length){ toast("Pick at least one day of the week."); return; }
   let d=$("#fg-start").value||today(), used=0, first="", last="";
   lines.forEach(title=>{
@@ -2488,12 +2570,21 @@ function forge(){
       date=d; if(!first) first=d; last=d; used++;
       if(used>=per){ used=0; d=addDays(d,1); }
     }
-    const q=normQuest({id:uid(), title, subjectId, unitId, diff, xp:DIFFS[diff].xp, date, heroes, notes:"", done:{}}); Q[q.id]=q; saveQuest(q);
+    const q=normQuest({id:uid(), title, subjectId, unitId, diff, xp:DIFFS[diff].xp, date, heroes, notes:"", links:clone(links), topic, done:{}}); Q[q.id]=q; saveQuest(q);
   });
   sfx.level();
   toast(nodate?`Forged ${lines.length} quests into Anytime.`:`Forged ${lines.length} quests, ${fmtShort(first)} to ${fmtShort(last)}.`);
   if(!nodate){ UI.week=weekStart(first); UI.ptab="week"; }
   render();
+}
+function openResources(id){
+  const q=Q[id]; if(!q) return;
+  openModal(`<h2 class="ttl">FREE RESOURCES</h2><p class="muted" style="margin-top:-6px">${esc(q.title)}</p>
+    ${q.links.length?`<div class="sub" style="margin-bottom:6px">FROM YOUR TEACHER</div><div class="res-list" style="margin-bottom:14px">${q.links.map(l=>extLink(l.u,"res",`<b>${esc(linkLabel(l))}</b><small>${esc(l.u)}</small>`)).join("")}</div>`:""}
+    <div class="sub" style="margin-bottom:6px">LOOK UP “${esc(resTopic(q).toUpperCase())}”</div>
+    <div class="res-list">${resSuggest(q).map(r=>extLink(r.u,"res",`<b>${esc(r.n)}</b><small>${esc(r.d)}${r.search?" · search results for this quest":""}</small>`)).join("")}</div>
+    <p class="muted" style="font-size:16px;margin-bottom:0">Links open in a new tab. A parent can add links or change the search topic by editing the quest.</p>
+    <div class="acts"><button class="btn primary" data-act="closeModal">DONE</button></div>`, {wide:true});
 }
 function openReward(id){
   const r = id ? S.rewards.find(x=>x.id===id) : {name:"", cost:50};
